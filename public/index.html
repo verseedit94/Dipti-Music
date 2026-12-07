@@ -1,0 +1,48 @@
+<!DOCTYPE html><html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dipti Music Studio</title>
+<style>
+:root{--bg:#0f0d1a;--c:#1b1830;--t:#f3f0ff;--m:#a79fc9;--a:#a855f7;--ok:#22c55e;--no:#ef4444}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--t)}
+header{padding:24px 16px;text-align:center;background:linear-gradient(135deg,#3b0764,#1e1b4b)}h1{margin:0}header p{color:var(--m);margin:6px 0 12px}
+nav button,.btn{background:var(--a);color:#fff;border:0;border-radius:8px;padding:10px 16px;margin:3px;cursor:pointer;font-size:15px}nav button.g,.btn.g{background:#2d2950}
+main{max-width:620px;margin:auto;padding:16px}.card{background:var(--c);border-radius:12px;padding:16px;margin-bottom:14px}
+input,select{width:100%;padding:11px;margin:6px 0;border-radius:8px;border:1px solid #3a3560;background:#12102a;color:var(--t);font-size:15px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.slot{padding:12px 6px;border-radius:8px;border:0;color:#fff;background:var(--ok);cursor:pointer;font-size:14px}
+.slot.b{background:var(--no);cursor:not-allowed}.slot.me{background:var(--a)}.slot small{display:block;opacity:.85}
+.msg{color:#fbbf24;margin:8px 0}a{color:#c084fc;cursor:pointer}.row{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid #2d2950;padding:8px 0}
+footer{text-align:center;color:var(--m);padding:20px}
+</style></head><body>
+<header><h1>🎵 Dipti Music</h1><p>Recording &amp; Music Studio · Owner: Rajkumar Saurbh<br>Open: 12:00 PM – 6:00 PM</p><nav id="nav"></nav></header>
+<main id="app"></main><footer>Made by VerseEdit</footer>
+<script>
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+async function api(p,m='GET',b){const r=await fetch('/api/'+p,{method:m,headers:{'Content-Type':'application/json'},body:b?JSON.stringify(b):undefined});const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||'Error');return j}
+let me=null,view='book',mode='login',msg='',date=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10),resetTok='';
+const fmt=h=>(h%12||12)+(h<12?' AM':' PM')+' – '+((h+1)%12||12)+(h+1<12?' AM':' PM');
+const go=v=>{view=v;msg='';render()};const F=e=>{e.preventDefault();return Object.fromEntries(new FormData(e.target))};
+async function init(){me=(await api('me')).user;if(location.hash.startsWith('#reset=')){resetTok=location.hash.slice(7);view='auth';mode='reset'}render()}
+function nav(){$nav.innerHTML=`<button onclick="go('book')">📅 Book Slot</button>`+(me?`<button onclick="go('my')">Meri Bookings</button>`+(me.admin?`<button onclick="go('admin')">⚙ Admin</button>`:'')+`<button class="g" onclick="logout()">Logout (${esc(me.username)})</button>`:`<button class="g" onclick="mode='login';go('auth')">Login / Register</button>`)}
+async function logout(){await api('logout','POST');me=null;go('book')}
+async function render(){nav();$app.innerHTML=await ({auth,book,my,admin}[view])()}
+const $nav=document.getElementById('nav'),$app=document.getElementById('app'),M=()=>msg?`<div class="msg">${esc(msg)}</div>`:'';
+async function auth(){
+ if(mode=='register')return`<div class="card"><h3>Register</h3><form onsubmit="doAuth(event,'register')"><input name="username" placeholder="Username" required><input name="email" type="email" placeholder="Email" required><input name="password" type="password" placeholder="Password" required>${M()}<button class="btn">Register</button></form><p><a onclick="mode='login';render()">Login karein</a></p></div>`;
+ if(mode=='forgot')return`<div class="card"><h3>Password bhool gaye?</h3><form onsubmit="doAuth(event,'forgot')"><input name="email" type="email" placeholder="Registered email" required>${M()}<button class="btn">Reset link bhejein</button></form><p><a onclick="mode='login';render()">Wapas login</a></p></div>`;
+ if(mode=='reset')return`<div class="card"><h3>Naya Password</h3><form onsubmit="doAuth(event,'reset')"><input name="password" type="password" placeholder="Naya password" required>${M()}<button class="btn">Password badlein</button></form></div>`;
+ return`<div class="card"><h3>Login</h3><form onsubmit="doAuth(event,'login')"><input name="id" placeholder="Username ya Email" required><input name="password" type="password" placeholder="Password" required>${M()}<button class="btn">Login</button></form><p><a onclick="mode='forgot';msg='';render()">Forgot password?</a> · <a onclick="mode='register';msg='';render()">Naya account</a></p></div>`}
+async function doAuth(e,k){const d=F(e);try{if(k=='reset')d.token=resetTok;const r=await api(k,'POST',d);
+ if(k=='forgot'){msg='Agar email registered hai to reset link bhej diya gaya hai.';return render()}
+ if(k=='reset'){location.hash='';mode='login';msg='Password badal gaya, ab login karein.';return render()}
+ me=r.user;go('book')}catch(x){msg=x.message;render()}}
+async function book(){const s=await api('slots?date='+date);let h='';
+ for(let i=12;i<18;i++){const b=s.find(x=>x.hour==i);h+=b?`<button class="slot ${b.mine?'me':'b'}" ${b.mine?'':'disabled'}>${fmt(i)}<small>${b.mine?'Aapki booking':'Booked: '+esc(b.who)}</small></button>`:`<button class="slot" onclick="doBook(${i})">${fmt(i)}<small>Khali</small></button>`}
+ return`<div class="card"><h3>Slot Book Karein</h3><input type="date" value="${date}" min="${date<new Date().toISOString().slice(0,10)?date:new Date().toISOString().slice(0,10)}" onchange="date=this.value;render()"><select id="svc"><option>Recording</option><option>Music Production</option><option>Mixing/Mastering</option><option>Rehearsal</option></select>${M()}<div class="grid">${h}</div></div>`}
+async function doBook(h){if(!me){mode='login';msg='Booking ke liye pehle login karein';return go('auth')}
+ try{await api('book','POST',{date,hour:h,service:document.getElementById('svc').value});msg='Booking ho gayi ✅'}catch(x){msg=x.message}render()}
+async function my(){if(!me){mode='login';return auth()}const l=await api('my');return`<div class="card"><h3>Meri Bookings</h3>${l.map(b=>`<div class="row"><span>${b.date} · ${fmt(b.hour)}<br><small>${esc(b.service)}</small></span><button class="btn g" onclick="cancel('${b.id}')">Cancel</button></div>`).join('')||'Koi booking nahi'}</div>`}
+async function cancel(id){await api('book/'+id,'DELETE');render()}
+async function admin(){if(!me||!me.admin)return'';const[l,s]=await Promise.all([api('my?all=1'),api('settings')]);
+ return`<div class="card"><h3>Sabhi Bookings</h3>${l.map(b=>`<div class="row"><span>${b.date} · ${fmt(b.hour)}<br><small>${esc(b.username)} · ${esc(b.service)}</small></span><button class="btn g" onclick="cancel('${b.id}')">Cancel</button></div>`).join('')||'Koi booking nahi'}</div>
+ <div class="card"><h3>Admin Settings</h3><form onsubmit="saveSet(event)"><label>Email (Gmail)</label><input name="email" type="email" value="${esc(s.email)}"><label>Email App Password ${s.hasPass?'(saved ✔ – badalne ke liye hi likhein)':''}</label><input name="appPass" type="password" placeholder="16-letter app password"><label>Website URL (reset link ke liye, optional)</label><input name="siteUrl" value="${esc(s.siteUrl)}" placeholder="https://yourdomain.com"><label>Naya admin password (optional)</label><input name="newPassword" type="password">${M()}<button class="btn">Save</button></form></div>`}
+async function saveSet(e){try{await api('settings','POST',F(e));msg='Saved ✅'}catch(x){msg=x.message}render()}
+init();
+</script></body></html>
